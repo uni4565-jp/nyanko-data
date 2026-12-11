@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>にゃんこキャラ表</title>
+<style>
+  body { font-family: sans-serif; margin: 16px; background: #fff; color: #222; }
+  h1 { font-size: 20px; margin: 0 0 4px; }
+  .sub { color: #666; font-size: 13px; margin-bottom: 12px; }
+  .controls { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+  input[type=search] { font-size: 16px; padding: 6px 10px; flex: 1; min-width: 200px; }
+  select { font-size: 16px; padding: 6px; }
+  table { border-collapse: collapse; width: 100%; font-size: 14px; }
+  th, td { border: 1px solid #ddd; padding: 5px 8px; text-align: left; }
+  th { background: #f4f4f4; position: sticky; top: 0; }
+  td.no, td.lv { text-align: right; white-space: nowrap; }
+  td.rar { white-space: nowrap; }
+  .none { color: #999; }
+  @media (prefers-color-scheme: dark) {
+    body { background: #161616; color: #e8e8e8; }
+    th { background: #262626; }
+    th, td { border-color: #3a3a3a; }
+    .sub { color: #aaa; }
+  }
+</style>
+</head>
+<body>
+<h1>にゃんこキャラ表</h1>
+<div class="sub" id="ver">読み込み中...</div>
+<div class="controls">
+  <input type="search" id="q" placeholder="キャラ名・No.で検索" autocomplete="off">
+  <select id="rar">
+    <option value="">全レア度</option>
+    <option value="0">基本</option>
+    <option value="1">EX</option>
+    <option value="2">レア</option>
+    <option value="3">激レア</option>
+    <option value="4">超激レア</option>
+    <option value="5">伝説レア</option>
+  </select>
+</div>
+<table>
+  <thead>
+    <tr><th>No.</th><th>レア度</th><th>第1形態</th><th>第2形態</th><th>第3形態</th><th>第4形態</th><th>最大Lv</th></tr>
+  </thead>
+  <tbody id="rows"></tbody>
+</table>
+<script>
+"use strict";
+const RARITY = ["基本", "EX", "レア", "激レア", "超激レア", "伝説レア"];
+let units = [];
+
+function fold(s) {
+  return s.replace(/[\u3041-\u3096]/g, c => String.fromCharCode(c.charCodeAt(0) + 0x60))
+          .toLowerCase();
+}
+
+function render() {
+  const q = fold(document.getElementById("q").value.trim());
+  const rar = document.getElementById("rar").value;
+  const out = [];
+  for (const u of units) {
+    if (rar !== "" && u.rarity !== Number(rar)) continue;
+    if (q && !u.search.includes(q)) continue;
+    const cells = [0, 1, 2, 3].map(i =>
+      u.forms[i] ? escapeHtml(u.forms[i]) : '<span class="none">-</span>');
+    const lv = u.maxPlus > 0 ? u.maxLv + "+" + u.maxPlus : String(u.maxLv);
+    out.push("<tr><td class=no>" + u.no + "</td><td class=rar>" + RARITY[u.rarity] +
+      "</td><td>" + cells.join("</td><td>") + "</td><td class=lv>" + lv + "</td></tr>");
+  }
+  document.getElementById("rows").innerHTML = out.join("");
+}
+
+function escapeHtml(s) {
+  return s.replace(/[&<>"']/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;",
+    '"': "&quot;", "'": "&#39;"}[c]));
+}
+
+fetch("units.txt").then(r => r.text()).then(text => {
+  for (const line of text.split(/\r?\n/)) {
+    if (!line) continue;
+    if (line.startsWith("#")) {
+      document.getElementById("ver").textContent = line.replace(/^#\s*/, "") + " / ゲームデータ由来";
+      continue;
+    }
+    const f = line.split("\t");
+    const forms = f.slice(4).filter(s => s !== "");
+    units.push({
+      no: Number(f[0]), rarity: Number(f[1]),
+      maxLv: Number(f[2]), maxPlus: Number(f[3]), forms,
+      search: fold(f[0] + " " + forms.join(" "))
+    });
+  }
+  render();
+}).catch(e => {
+  document.getElementById("ver").textContent = "units.txt の読み込みに失敗しました";
+});
+
+document.getElementById("q").addEventListener("input", render);
+document.getElementById("rar").addEventListener("change", render);
+</script>
+</body>
+</html>
